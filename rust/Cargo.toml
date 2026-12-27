@@ -1,0 +1,15 @@
+[package]
+name = "cat-cursor-rs"
+version = "1.5.0"
+edition = "2021"
+
+[[bin]]
+name = "cat-cursor"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
