@@ -4,9 +4,9 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ![Characters running and talking](docs/demo.gif)
 
-**[Download for Mac](https://github.com/vallerydelexy/cat-cursor/releases/latest/download/Cat-Cursor.zip)** · macOS 14 or later, Apple Silicon and Intel
+**[Download for Mac](https://github.com/swcs-lab/cat-cursor/releases/latest/download/Cat-Cursor.zip)** · macOS 14 or later, Apple Silicon and Intel
 
-**[Download for Windows](https://github.com/vallerydelexy/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
+**[Download for Windows](https://github.com/swcs-lab/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
 
 [Watch the video](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)
 
@@ -85,7 +85,7 @@ The settings come in two designs, red yarn and golden cat parts. Switch between 
 | `Play.swift` | The two designs of the settings, and the Mac menu |
 | `Lang.swift` | Languages, with one file each in `Languages/` |
 
-The Windows version is in `rust/` (Rust, no extra packages): `cargo build --release --manifest-path rust/Cargo.toml` makes `rust/target/release/cat-cursor.exe`, and GitHub builds and tests every change. The old C# implementation stays in `windows/` for reference.
+The Windows version is written in Rust in `rust/` (no extra packages): `cargo build --release --manifest-path rust/Cargo.toml` makes `rust/target/release/cat-cursor.exe`, and GitHub builds and tests every change. It uses the same D3D11 shader renderer, poses, toys, languages and sounds as the Mac app.
 
 On a Mac, your own styles are saved in `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` runs the checks without moving your pointer. `promo/` draws the video and pictures, and `promo/sound.py` makes every sound and the music.
 

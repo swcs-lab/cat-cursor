@@ -301,7 +301,7 @@ impl Renderer {
         self.cb_p = self.buffer((std::mem::size_of::<Prim>() * 100) as i32);
     }
     fn compile(&self, entry: &str, target: &str) -> *mut c_void {
-        let src: &[u8] = include_bytes!("../../windows/cat.hlsl");
+        let src: &[u8] = include_bytes!("../cat.hlsl");
         let e = CString::new(entry).unwrap();
         let t = CString::new(target).unwrap();
         let name = CString::new("cat.hlsl").unwrap();
