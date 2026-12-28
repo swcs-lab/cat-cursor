@@ -48,20 +48,38 @@ impl Tray {
             std::ptr::null_mut(),
             Box::new(move |h, m, w, l| {
                 td("handler enter");
-                let mut g = i2.borrow_mut();
+                let mut g = match i2.try_borrow_mut() {
+                    Ok(g) => g,
+                    Err(_) => return unsafe { DefWindowProcW(h, m, w, l) },
+                };
                 td("handler borrowed");
                 match m {
                     WM_TRAY => {
                         let msg = (l & 0xFFFF) as u32;
                         if msg == WM_LBUTTONUP {
-                            studio::open(g.overlay.clone(), g.quit.clone());
+                            let ov = g.overlay.clone();
+                            let q = g.quit.clone();
+                            drop(g);
+                            studio::open(ov, q);
                         } else if msg == WM_RBUTTONUP {
-                            show_menu(&mut g, h);
+                            let menu = build_menu(&g);
+                            let pos = unsafe { GetMessagePos() };
+                            let x = (pos & 0xffff) as i16 as i32;
+                            let y = ((pos >> 16) & 0xffff) as i16 as i32;
+                            drop(g);
+                            let id = run_menu(menu, x, y, h);
+                            if id > 0 {
+                                if let Ok(mut g2) = i2.try_borrow_mut() {
+                                    command(&mut g2, id);
+                                }
+                            }
                         }
                         return 0;
                     }
                     WM_HOTKEY => {
-                        toggle_cat(&mut g);
+                        let ov = g.overlay.clone();
+                        drop(g);
+                        toggle_cat(&ov);
                         return 0;
                     }
                     WM_TIMER => {
@@ -69,7 +87,10 @@ impl Tray {
                         return 0;
                     }
                     WM_SHOW_STUDIO => {
-                        studio::open(g.overlay.clone(), g.quit.clone());
+                        let ov = g.overlay.clone();
+                        let q = g.quit.clone();
+                        drop(g);
+                        studio::open(ov, q);
                         return 0;
                     }
                     WM_COMMAND => {
@@ -134,11 +155,11 @@ impl Tray {
         }
     }
 }
-fn toggle_cat(inner: &mut Inner) {
+fn toggle_cat(overlay: &Arc<Mutex<Overlay>>) {
     let now = model::get(|m| m.settings.enabled);
     let enabled = !now;
     model::change(|m| m.toggle(enabled));
-    let mut o = inner.overlay.lock().unwrap();
+    let mut o = overlay.lock().unwrap();
     if enabled {
         o.start();
     } else {
@@ -182,7 +203,7 @@ fn update_icon(inner: &mut Inner) {
 }
 fn command(inner: &mut Inner, id: u32) {
     match id {
-        1 => toggle_cat(inner),
+        1 => toggle_cat(&inner.overlay),
         2 => {
             if let Ok(o) = inner.overlay.lock() {
                 o.toggle_yarn();
@@ -214,7 +235,7 @@ fn command(inner: &mut Inner, id: u32) {
         _ => {}
     }
 }
-fn show_menu(inner: &mut Inner, hwnd: Hwnd) {
+fn build_menu(inner: &Inner) -> Hmenu {
     let enabled = model::get(|m| m.settings.enabled);
     let sounds = model::get(|m| m.settings.sounds);
     let yarn = inner.overlay.lock().map(|o| o.has_yarn()).unwrap_or(false);
@@ -254,16 +275,19 @@ fn show_menu(inner: &mut Inner, hwnd: Hwnd) {
         AppendMenuW(menu, 0, 4, wc.as_ptr());
         let wq = wide(&text("menu.quit"));
         AppendMenuW(menu, 0, 5, wq.as_ptr());
-        let pos = GetMessagePos();
-        let x = (pos & 0xffff) as i16 as i32;
-        let y = ((pos >> 16) & 0xffff) as i16 as i32;
-        unsafe {
-            SetForegroundWindow(hwnd);
-        }
+        menu
+    }
+}
+fn run_menu(menu: Hmenu, x: i32, y: i32, hwnd: Hwnd) -> u32 {
+    unsafe {
+        SetForegroundWindow(hwnd);
         let id = TrackPopupMenuEx(menu, 0x100 | 0x2, x, y, hwnd, std::ptr::null());
+        PostMessageW(hwnd, 0, 0, 0);
         DestroyMenu(menu);
         if id > 0 {
-            command(inner, id as u32);
+            id as u32
+        } else {
+            0
         }
     }
 }

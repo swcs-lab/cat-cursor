@@ -441,10 +441,14 @@ unsafe fn GetDlgCtrlIDSafe(h: Hwnd) -> i32 {
 extern "system" {
     fn GetDlgCtrlID(h: Hwnd) -> i32;
 }
-fn apply_style(st: &mut StudioState, f: impl FnOnce(&mut Style)) {
-    model::change(|m| m.edit(f));
+fn sync_shown(st: &mut StudioState) {
     st.shown_key = model::get(|m| m.current.key());
     st.shown_selected = model::get(|m| m.settings.selected.clone());
+    st.shown_lang = lang::now_id();
+}
+fn apply_style(st: &mut StudioState, f: impl FnOnce(&mut Style)) {
+    model::change(|m| m.edit(f));
+    sync_shown(st);
     refresh_gallery(st);
 }
 
@@ -1071,11 +1075,13 @@ fn on_command(st: &mut StudioState, id: u32, code: u32, lparam: Hwnd) {
         }
         BTN_SURPRISE => {
             model::change(|m| m.add(Style::surprise()));
+            sync_shown(st);
             refresh_gallery(st);
             fill_form(st);
         }
         BTN_COPY => {
             model::change(|m| m.duplicate());
+            sync_shown(st);
             refresh_gallery(st);
             fill_form(st);
         }
@@ -1083,6 +1089,7 @@ fn on_command(st: &mut StudioState, id: u32, code: u32, lparam: Hwnd) {
             let s = model::get(|m| m.current.clone());
             if !s.is_builtin() {
                 model::change(|m| m.remove(&s));
+                sync_shown(st);
                 refresh_gallery(st);
                 fill_form(st);
             }
@@ -1141,6 +1148,7 @@ fn on_command(st: &mut StudioState, id: u32, code: u32, lparam: Hwnd) {
                     let sid = s.id.clone();
                     model::change(|m| m.select(&sid));
                     st.gallery_sel = sel as i32;
+                    sync_shown(st);
                     fill_form(st);
                 }
             }
@@ -1425,7 +1433,13 @@ fn timer_tick(st: &mut StudioState) {
                 let b = ((b0 * 255 + bb as u32 * inv) / 255).min(255);
                 *v = 0xFF00_0000 | (r << 16) | (g << 8) | b;
             }
-            InvalidateRect(st.hwnd, std::ptr::null(), 0);
+            let preview = RECT {
+                l: PRE_X,
+                t: PRE_Y,
+                r: PRE_X + PRE_W,
+                b: PRE_Y + PRE_H,
+            };
+            InvalidateRect(st.hwnd, &preview, 0);
         }
     }
 }
@@ -1932,7 +1946,7 @@ pub fn open(overlay: Arc<Mutex<Overlay>>, quit: Arc<AtomicBool>) {
     let s2 = state.clone();
     let hwnd = create_window(
         0,
-        WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
         "Cat Cursor",
         60,
         40,

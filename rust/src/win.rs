@@ -175,6 +175,7 @@ pub const WM_KEYDOWN: u32 = 0x0100;
 pub const WM_USER: u32 = 0x0400;
 pub const WS_POPUP: u32 = 0x8000_0000;
 pub const WS_VISIBLE: u32 = 0x1000_0000;
+pub const WS_CLIPCHILDREN: u32 = 0x0200_0000;
 pub const WS_OVERLAPPEDWINDOW: u32 = 0x00CF_0000;
 pub const WS_EX_LAYERED: u32 = 0x0008_0000;
 pub const WS_EX_TOPMOST: u32 = 0x0000_0008;
@@ -285,6 +286,7 @@ extern "system" {
     pub fn GetWindowTextW(h: Hwnd, s: *mut u16, n: i32) -> i32;
     pub fn IsWindowVisible(h: Hwnd) -> i32;
     pub fn IsWindow(h: Hwnd) -> i32;
+    pub fn DisableProcessWindowsGhosting();
     pub fn MessageBoxW(h: Hwnd, text: *const u16, caption: *const u16, typ: u32) -> i32;
 }
 #[link(name = "gdi32")]

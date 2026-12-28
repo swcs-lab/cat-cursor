@@ -214,6 +214,9 @@ fn run(args: &[String]) -> Result<(), String> {
         .arg("--guard")
         .arg(std::process::id().to_string())
         .spawn();
+    unsafe {
+        win::DisableProcessWindowsGhosting();
+    }
     gfx::init();
     store::ensure_dir();
     let culture = user_locale();

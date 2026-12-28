@@ -335,6 +335,7 @@ fn loop_run(stop: Arc<AtomicBool>, yarn_req: Arc<AtomicBool>, yarn_present: Arc<
     unsafe {
         GetCursorPos(&mut at);
     }
+    let mut prev_at = at;
     let mut s = scale(at);
     let mut before = 0.0f64;
     let mut slow = 1.0;
@@ -417,7 +418,13 @@ fn loop_run(stop: Arc<AtomicBool>, yarn_req: Arc<AtomicBool>, yarn_present: Arc<
         unsafe {
             GetLastInputInfo(&mut li);
         }
-        let typed = li.time != last_input && ears.state.borrow().events == 0;
+        let mouse_moved = at.x != prev_at.x || at.y != prev_at.y;
+        prev_at = at;
+        let mouse_down = down(1) || down(2) || down(4);
+        let typed = li.time != last_input
+            && ears.state.borrow().events == 0
+            && !mouse_moved
+            && !mouse_down;
         last_input = li.time;
         let ears_data = ears.take();
         let m = MouseSample {
@@ -446,6 +453,9 @@ fn loop_run(stop: Arc<AtomicBool>, yarn_req: Arc<AtomicBool>, yarn_present: Arc<
             typing = true;
         }
         let (set, style) = model::get(|mm| (mm.settings.clone(), mm.current.clone()));
+        if !set.hide_typing {
+            typing = false;
+        }
         let k = set.size / 100.0;
         follower.size = k;
         follower.allow_sleep = set.naps;
