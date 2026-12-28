@@ -116,6 +116,7 @@ struct EarsState {
 pub struct Ears {
     hwnd: Hwnd,
     state: Rc<RefCell<EarsState>>,
+    pub registered: bool,
 }
 impl Ears {
     pub fn new() -> Ears {
@@ -165,10 +166,14 @@ impl Ears {
             flags: 0x100,
             target: hwnd,
         };
-        unsafe {
-            RegisterRawInputDevices(&dev, 1, std::mem::size_of::<RAWDEVICE>() as u32);
+        let registered = unsafe {
+            RegisterRawInputDevices(&dev, 1, std::mem::size_of::<RAWDEVICE>() as u32) != 0
+        };
+        Ears {
+            hwnd,
+            state,
+            registered,
         }
-        Ears { hwnd, state }
     }
     pub fn take(&self) -> EarsState {
         let mut s = self.state.borrow_mut();
@@ -336,6 +341,11 @@ fn loop_run(stop: Arc<AtomicBool>, yarn_req: Arc<AtomicBool>, yarn_present: Arc<
         GetCursorPos(&mut at);
     }
     let mut prev_at = at;
+    let mut raw_ok = ears.registered;
+    let mut raw_misses = 0u32;
+    let mut prev_mouse_down = false;
+    let mut last_mouse = -10.0f64;
+    let mut type_tick: Option<f64> = None;
     let mut s = scale(at);
     let mut before = 0.0f64;
     let mut slow = 1.0;
@@ -421,11 +431,41 @@ fn loop_run(stop: Arc<AtomicBool>, yarn_req: Arc<AtomicBool>, yarn_present: Arc<
         let mouse_moved = at.x != prev_at.x || at.y != prev_at.y;
         prev_at = at;
         let mouse_down = down(1) || down(2) || down(4);
-        let typed = li.time != last_input
-            && ears.state.borrow().events == 0
-            && !mouse_moved
-            && !mouse_down;
+        let mouse_pressed = mouse_down && !prev_mouse_down;
+        prev_mouse_down = mouse_down;
+        if mouse_moved || mouse_down {
+            last_mouse = now;
+        }
+        let last_changed = li.time != last_input;
+        let raw_events = ears.state.borrow().events;
+        if raw_ok && raw_events > 0 {
+            raw_misses = 0;
+        } else if raw_ok && last_changed && (mouse_moved || mouse_pressed) {
+            raw_misses += 1;
+            if raw_misses >= 2 {
+                raw_ok = false;
+            }
+        }
+        let typed = last_changed
+            && raw_events == 0
+            && raw_ok
+            && !mouse_down
+            && now - last_mouse > 0.35;
         last_input = li.time;
+        if mouse_moved || mouse_down || !raw_ok || deaf {
+            type_tick = None;
+        }
+        if typed && !deaf && model::get(|mm| mm.settings.hide_typing) {
+            match type_tick {
+                Some(t) if now - t <= 2.0 => {
+                    type_tick = None;
+                    if follower.idle > 0.3 {
+                        typing = true;
+                    }
+                }
+                _ => type_tick = Some(now),
+            }
+        }
         let ears_data = ears.take();
         let m = MouseSample {
             p: P2::new(at.x as f64 / s, -(at.y as f64) / s),
@@ -449,9 +489,6 @@ fn loop_run(stop: Arc<AtomicBool>, yarn_req: Arc<AtomicBool>, yarn_present: Arc<
             small: menu,
             typed,
         };
-        if typed && !deaf && model::get(|mm| mm.settings.hide_typing) && follower.idle > 0.3 {
-            typing = true;
-        }
         let (set, style) = model::get(|mm| (mm.settings.clone(), mm.current.clone()));
         if !set.hide_typing {
             typing = false;
